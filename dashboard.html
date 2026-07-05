@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>MINT MACHINE · Grand Blueprint</title>
+<style>
+  :root{
+    --bg:#080b11; --panel:#0f1421; --panel2:#0c111c; --line:#1c2433; --line2:#283142;
+    --txt:#e7ebf3; --muted:#7c8aa5; --dim:#566178;
+    --accent:#3b82f6; --green:#22c55e; --red:#ef4444;
+    --yellow:#eab308; --pink:#ec4899; --purple:#a855f7;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;font-size:13px;
+    padding:14px;-webkit-font-smoothing:antialiased}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .pos{color:var(--green)} .neg{color:var(--red)} .mut{color:var(--muted)}
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line);border-radius:12px;padding:14px}
+  .grid{display:grid;gap:12px}
+  h2{margin:0 0 10px;font-size:11px;font-weight:600;letter-spacing:.10em;text-transform:uppercase;color:var(--muted)}
+
+  .topbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+    border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-bottom:12px;background:var(--panel)}
+  .brand{font-weight:700;letter-spacing:.02em;font-size:15px}
+  .tag{font-size:10px;padding:2px 8px;border-radius:999px;border:1px solid var(--line2);color:var(--muted);text-transform:uppercase;letter-spacing:.08em; font-weight:600;}
+  .tag.paper{color:var(--accent);border-color:#21406e;background:#0e1f3a}
+  .tag.live{color:var(--green);border-color:#1c5132;background:#0c2417}
+  
+  /* Market Regime Tags */
+  .tag.QUIET { color: #94a3b8; border-color: #334155; background: #0f172a; }
+  .tag.CHOPPY { color: #eab308; border-color: #713f12; background: #422006; }
+  .tag.TRENDING { color: #3b82f6; border-color: #1e3a8a; background: #172554; }
+  .tag.VOLATILE { color: #a855f7; border-color: #4c1d95; background: #2e1065; }
+  .tag.NORMAL { color: var(--muted); border-color: var(--line2); }
+
+  .dl-links { display:flex; gap:10px; margin-left:15px; border-left:1px solid var(--line2); padding-left:15px; }
+  .dl-btn { font-size:10px; font-weight:600; padding:4px 8px; border:1px solid var(--line2); border-radius:4px; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em; text-decoration:none; background:#0c111c; transition:all 0.2s; }
+  .dl-btn:hover { border-color:var(--accent); color:var(--accent); }
+  /* [v7.32] danger variant of the existing .dl-btn for the destructive Purge action (hover only) */
+  .dl-btn.danger:hover { border-color:var(--red); color:var(--red); }
+  /* [v7.32] result toast — fixed overlay, does not participate in page layout */
+  .toast { position:fixed; bottom:18px; right:18px; z-index:9999; max-width:340px;
+    font-family:var(--mono); font-size:12px; padding:9px 14px; border-radius:8px;
+    border:1px solid var(--line2); background:#0b0f17; color:var(--txt); opacity:0;
+    transform:translateY(8px); transition:opacity .2s, transform .2s; pointer-events:none; }
+  .toast.show { opacity:1; transform:translateY(0); }
+  .toast.ok { border-color:#1c5132; color:#86efac; background:#0c2417; }
+  .toast.err { border-color:#5b2026; color:#fca5a5; background:#1a0c0e; }
+
+  .health{display:flex;gap:20px;margin-left:auto;align-items:center;flex-wrap:wrap}
+  .hi{display:flex;flex-direction:column;line-height:1.25}
+  .hi .v{font-family:var(--mono);font-size:14px} .hi .k{font-size:9.5px;color:var(--dim);text-transform:uppercase;letter-spacing:.07em}
+  .sdot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+  .ok{background:var(--green);box-shadow:0 0 8px #22c55e88} .bad{background:var(--red);box-shadow:0 0 8px #ef444488}
+
+  .cards{grid-template-columns:repeat(auto-fit, minmax(160px, 1fr));margin-bottom:12px}
+  .card{display:flex;justify-content:space-between;align-items:center}
+  .card .big{font-family:var(--mono);font-size:26px;font-weight:600;letter-spacing:-.01em}
+  .card .sub{font-size:11px;color:var(--muted);margin-top:3px}
+  .gauge{position:relative;width:78px;height:48px}
+  .gauge .lbl{position:absolute;bottom:0;width:100%;text-align:center;font-family:var(--mono);font-size:13px}
+  .badges{display:flex;gap:8px;margin-top:10px}
+  .badge{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:13px;border:2px solid var(--line2)}
+  .badge.w{border-color:#1c5132;color:var(--green)} .badge.l{border-color:#5b2026;color:var(--red)}
+  .badge.f{border-color:#3a4358;color:var(--muted)}
+
+  .main{grid-template-columns:1fr;align-items:start;margin-bottom:12px}
+  .mw-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+  .mw-id{font-family:var(--mono);font-weight:600}
+  .pill{font-size:9.5px;padding:2px 7px;border-radius:999px;letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--line2);color:var(--muted)}
+  .pill.ACTIVE{color:var(--accent);border-color:#21406e;background:#0e1f3a}
+  .pill.SETTLED{color:var(--green);border-color:#1c5132;background:#0c2417}
+  .mw-ttr{margin-left:auto;font-family:var(--mono);color:var(--muted)}
+
+  table{width:100%;border-collapse:collapse;font-size:11.5px}
+  th{text-align:left;font-size:9.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--dim);
+    font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line2)}
+  td{padding:9px 10px;border-bottom:1px solid var(--line);font-family:var(--mono)}
+  tbody tr:last-child td{border-bottom:none}
+  .empty{color:var(--dim);padding:18px;text-align:center}
+  
+  .focus{margin-bottom:12px;border-color:#21406e;box-shadow:0 0 0 1px #21406e33 inset}
+  .focus.idle{border-color:var(--line);box-shadow:none}
+  a.mw-id, a.vlink{color:var(--accent);text-decoration:none}
+  a.mw-id:hover, a.vlink:hover{text-decoration:underline}
+  
+  .btcrow{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:2px 0 8px}
+  .btcbig{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--txt)}
+  .btcvar{font-family:var(--mono);font-size:13px;font-weight:600}
+  .sparkleg{display:flex;gap:14px;flex-wrap:wrap;margin-top:5px;font-size:11px;color:var(--muted)}
+  .sparkleg .sw{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .legrows{margin-top:8px;display:flex;flex-direction:column;gap:3px;font-size:13px}
+  .legrow{font-family:var(--mono)}
+  .legrow b.y{color:#3b82f6}
+  .legrow b.n{color:#ec4899}
+  .legrow.s{color:var(--muted);margin-top:3px}
+  
+  .gatebox{margin-top:10px;border:1px solid var(--line2);border-radius:8px;padding:8px 10px;background:#0b0f17}
+  .gatehd{font-size:11px;letter-spacing:.04em;color:var(--muted);margin-bottom:6px}
+  .gatehd .armed{color:#22c55e} .gatehd .holding{color:#eab308} .gatehd .danger{color:#ef4444}
+  .gate{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:3px 0;border-top:1px solid #141a24;font-family:var(--mono);font-size:12px}
+  .gate:first-of-type{border-top:none}
+  .gate .gk{color:var(--txt)} .gate .gv{color:var(--muted)}
+
+  .y { color: #3b82f6; }
+  .n { color: #ec4899; }
+
+  /* [accelerating-pulse] When the double-AND gate aligns, the active card snaps to a solid amber
+     border and its background pulses like a heartbeat. The strobe SPEED is driven entirely by the
+     inline --pulse-ms custom property (set per-card from `sustain` in JS): as conviction persists,
+     --pulse-ms shrinks toward ~180ms and the card visibly hyperventilates. Pure CSS; no layout change. */
+  @keyframes pulse-beat {
+    0%   { box-shadow: 0 0 0 1px #f59e0b88 inset, 0 0 4px 0 #f59e0b22; background-color: transparent; }
+    45%  { box-shadow: 0 0 0 2px #f59e0b inset, 0 0 16px 2px #f59e0b55; background-color: #f59e0b14; }
+    100% { box-shadow: 0 0 0 1px #f59e0b88 inset, 0 0 4px 0 #f59e0b22; background-color: transparent; }
+  }
+  .armed-pulse {
+    border-color: #f59e0b !important;                     /* solid high-contrast amber snap */
+    animation-name: pulse-beat;
+    animation-duration: var(--pulse-ms, 1200ms);          /* JS sets this per-card from sustain */
+    animation-iteration-count: infinite;
+    animation-timing-function: ease-in-out;
+  }
+  /* aligned-but-not-yet-charged: amber border, no strobe (border snaps the instant sensors meet) */
+  .armed-still { border-color: #f59e0b !important; box-shadow: 0 0 0 1px #f59e0b55 inset; }
+</style>
+<!-- pulse classes applied/removed in JS each tick; durations set inline from gate.sustain -->
+</head>
+<body>
+
+<div style="display:flex; gap:12px; align-items:stretch; margin-bottom:12px;">
+ <div style="flex:1; min-width:0; display:flex; flex-direction:column; gap:12px;">
+  <div class="topbar" style="margin-bottom:0;">
+    <span class="brand">MINT MACHINE <span id="botVer" style="font-weight:400; color:var(--muted); font-size:12px; margin-left:8px;"></span></span>
+    <span class="tag paper" id="modeTag">paper</span><span id="varTag" class="tag" style="margin-left:6px">variant A</span>
+    <span class="tag" id="srcTag">sim</span>
+    
+    <div class="dl-links">
+      <a href="#" onclick="dlExport('trades');return false;" class="dl-btn">⬇ Trades</a>
+      <a href="#" onclick="dlExport('telemetry');return false;" class="dl-btn">⬇ Telemetry</a>
+      <a href="#" onclick="purgeData();return false;" class="dl-btn danger" title="Delete old archive snapshots from the Railway data volume">🗑 Purge Data</a>
+    </div>
+    <!-- [v0.1.4] WALLET — the account the live toggle acts on -->
+    <div class="dl-links" style="margin-top:6px;border-top:1px solid rgba(255,255,255,.08);padding-top:6px;font-size:11px;opacity:.9">
+      <span style="margin-right:10px">wallet <b id="wAddr" class="num">—</b></span>
+      <span style="margin-right:10px">USDC <b id="wUsdc" class="num">—</b></span>
+      <span style="margin-right:10px">POL(gas) <b id="wPol" class="num">—</b></span>
+      <span>sig <b id="wSig" class="num">—</b></span>
+    </div>
+  </div>
+
+  <div class="grid cards" style="margin-bottom:0;">
+    <div class="panel card"><div><div class="big num" id="walletCash">–</div><div class="sub">wallet cash (USDC · live)</div></div></div>
+    <div class="panel card"><div><div class="big num" id="realized">–</div><div class="sub">realized P&L</div></div></div>
+    <div class="panel card"><div><div class="big num" id="pending">–</div><div class="sub">pending settlement (EV)</div></div></div>
+    <div class="panel card" style="flex-direction:column; align-items:flex-start;">
+      <div><div class="sub" style="margin:0 0 2px">outcomes (W/L/F)</div>
+        <div class="badges" style="margin-top:6px"><div class="badge w" id="bw" style="width:28px;height:28px">0</div><div class="badge l" id="bl" style="width:28px;height:28px">0</div><div class="badge f" id="bf" style="width:28px;height:28px">0</div></div>
+      </div>
+    </div>
+    
+    <div class="panel card">
+      <div>
+        <div class="big" id="topState" style="font-size:16px;font-weight:700;color:var(--accent);line-height:1.2;">–</div>
+        <div class="sub">active state regime</div>
+        <div class="sub" id="topHealth" style="font-family:var(--mono); font-size:9.5px; margin-top:5px; line-height:1.6; color:var(--muted);">–</div>
+      </div>
+    </div>
+    
+    <div class="panel card" style="display:flex; flex-direction:column; align-items:flex-start; justify-content:center;">
+       <div style="font-family:var(--mono); font-size:11.5px; width:100%; display:flex; justify-content:space-between">
+          <span class="mut">OBI</span><span id="topObi" class="num">0.00</span>
+          <span class="mut" style="margin-left:8px">OFI</span><span id="topOfi" class="num">0.00</span>
+       </div>
+       <div style="font-family:var(--mono); font-size:11.5px; width:100%; display:flex; justify-content:space-between; margin-top:2px;">
+          <span class="mut">Z300</span><span id="topZ300" class="num">0.00</span>
+          <span class="mut" style="margin-left:8px">Z60</span><span id="topZ60" class="num">0.00</span>
+       </div>
+       <div class="sub" style="margin-top:4px">global engine telemetry</div>
+    </div>
+
+    <div class="panel card" style="flex-direction:column; align-items:flex-start; justify-content:center;">
+      <div class="big num" id="topBtc" style="font-size:18px;">–</div>
+      <div class="sub" id="topDelta" style="font-family:var(--mono);">vs Start: –</div>
+      <div class="sub" style="margin-top:4px">spot BTC reference</div>
+    </div>
+  </div>
+ </div>
+
+ <!-- conviction tach pinned to the page's top-right corner, spanning both top rows -->
+ <div style="flex-shrink:0; width:158px; display:flex;">
+   <div class="panel" style="width:100%; display:flex; flex-direction:column; align-items:center; justify-content:center; padding:8px 6px 6px;">
+     <div id="cornerTach" style="width:100%;"></div>
+   </div>
+ </div>
+</div>
+
+<div class="panel focus" id="focusPanel">
+  <h2>Active focus · live window</h2>
+  <div id="focus"></div>
+</div>
+
+<div class="grid main">
+  <div class="panel">
+    <h2>Holistic Ledger · Last 15 Trades</h2>
+    <table>
+      <thead><tr>
+        <th>Market ID</th>
+        <th>Status</th>
+        <th>Winner</th>
+        <th>Entries (Leg / Qty / Price)</th>
+        <th>Exits / Liquidations</th>
+        <th>Net P&amp;L</th>
+      </tr></thead>
+      <tbody id="ledgerBody"></tbody>
+    </table>
+  </div>
+
+  <div class="panel" style="margin-top:12px;">
+    <h2>Minted book · live positions</h2>
+    <table>
+      <thead><tr><th>Market</th><th>Regime</th><th>TTR</th><th>Status</th><th>Filled</th>
+        <th>Salvage</th><th>P&amp;L</th></tr></thead>
+      <tbody id="scoutBody"></tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const money=v=>(v>=0?'+':'')+'$'+Number(v).toFixed(2);
+const signed=v=>(v>=0?'+':'')+Number(v).toFixed(2);
+
+// [unique-export] Download telemetry/trades with a self-labeled, collision-proof filename so
+// re-uploading a dump never clobbers a previous one (the browser was appending -28/__2_ before).
+// Name carries the kind + a UTC timestamp, e.g. amsa_telemetry_2026-06-24_2009Z.json
+async function dlExport(kind){
+  try{
+    const res=await fetch('/api/'+kind,{cache:'no-store'});
+    const blob=await res.blob();
+    const d=new Date();
+    const pad=n=>String(n).padStart(2,'0');
+    const stamp=`${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}_${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}Z`;
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=`amsa_${kind}_${stamp}.json`;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{URL.revokeObjectURL(a.href); a.remove();},1000);
+  }catch(e){ console.error('export failed',e); }
+}
+function toast(msg, kind){
+  let t=document.getElementById('amsaToast');
+  if(!t){ t=document.createElement('div'); t.id='amsaToast'; t.className='toast'; document.body.appendChild(t); }
+  t.className='toast '+(kind||'')+' show'; t.textContent=msg;
+  clearTimeout(t._h); t._h=setTimeout(()=>{ t.className='toast '+(kind||''); }, 3800);
+}
+function fmtBytes(n){ n=n||0; if(n<1024)return n+' B'; if(n<1048576)return (n/1024).toFixed(1)+' KB'; return (n/1048576).toFixed(1)+' MB'; }
+// [data-collection] trigger the one-shot 3-month historical Binance pull (runs on a worker thread server-side).
+async function runBackfill(){
+  if(!confirm('Start the 3-month historical Binance pull?\n\nRuns in the background on the server and will not affect live trading.\nWrites backfill.parquet to the data volume.')) return;
+  try{
+    const r=await fetch('/api/data/backfill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({months:3})});
+    const j=await r.json();
+    toast(j.ok? 'Backfill started' : ('Backfill: '+(j.error||'?')), j.ok?'ok':'err');
+  }catch(e){ toast('Could not reach /api/data/backfill','err'); }
+}
+// [data-collection] 1-DAY smoke test: auto-computes YESTERDAY 00:00 UTC .. TODAY 00:00 UTC (fully past ->
+// every market resolved), POSTs {start,end} so build() runs the small window instead of months. ~288 markets,
+// ~2-5 min: proves Gamma enumeration + Binance pull + parquet write all work on real data before the 3-mo pull.
+async function runBackfillDay(){
+  const now=new Date();
+  const today=new Date(Date.UTC(now.getUTCFullYear(),now.getUTCMonth(),now.getUTCDate()));
+  const yest=new Date(today.getTime()-86400000);
+  const fmt=d=>d.toISOString().slice(0,10);
+  const start=fmt(yest), end=fmt(today);
+  if(!confirm(`Run a 1-DAY smoke test?\n\nWindow: ${start} .. ${end} (UTC, ~288 markets).\nProves the pipeline runs on real data before the full 3-month pull.\nRuns in the background; does not affect trading.`)) return;
+  try{
+    const r=await fetch('/api/data/backfill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({start,end})});
+    const j=await r.json();
+    toast(j.ok? ('1-day test started: '+start) : ('Backfill: '+(j.error||'?')), j.ok?'ok':'err');
+  }catch(e){ toast('Could not reach /api/data/backfill','err'); }
+}
+// [data-collection] live rows/size/rotation readout for the three collected files + backfill progress.
+async function refreshDataStats(){
+  try{
+    const s=await (await fetch('/api/data/stats',{cache:'no-store'})).json();
+    const jb=s.backfill_job||{};
+    const el=document.getElementById('dataStats'); if(!el) return;
+    el.innerHTML=`feat ${s.features.rows}r/${s.features.mb}MB · grid ${s.grid.rows}r/${s.grid.mb}MB · `+
+      `bf ${s.backfill.exists? s.backfill.mb+'MB':'—'}${jb.running? ' ('+jb.pct+'% '+(jb.msg||'')+')':''}`;
+  }catch(e){}
+}
+/* [v0.1.4] data-collection pollers retired (scaparici owns collection) */
+// [v7.32] purge old archive snapshots from the Railway data volume. Reads the live file list first so the
+// confirmation shows the REAL count/size, then POSTs {confirm:true}. Disk archives only — live data untouched.
+async function purgeData(){
+  let info;
+  try{ info=await (await fetch('/api/data',{cache:'no-store'})).json(); }
+  catch(e){ toast('Could not reach /api/data','err'); return; }
+  if(!info.enabled){ toast('DATA_DIR not configured on the server — nothing to purge','err'); return; }
+  const files=info.files||[], keep=info.keep!=null?info.keep:3;
+  const total=files.reduce((a,f)=>a+(f.size||0),0);
+  const purgeable=Math.max(0, files.length - keep*2);   // keep is per-type (telemetry + trades)
+  if(files.length<=keep*2){ toast(`Nothing to purge (${files.length} archive(s), keeping ${keep} per type)`,'ok'); return; }
+  if(!confirm(`Purge old data archives?\n\nDelete ~${purgeable} old archive file(s) (of ${files.length}, ${fmtBytes(total)} total) from the data volume.\nKeeping the ${keep} most-recent telemetry + trades snapshots.\nThe live in-memory data is untouched.\n\nThis cannot be undone.`)) return;
+  try{
+    const res=await fetch('/api/data/purge',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirm:true})});
+    const out=await res.json();
+    if(!res.ok){ toast('Purge failed: '+(out.error||res.status),'err'); return; }
+    toast(`✓ Purged ${out.deleted} archive(s) · freed ${fmtBytes(out.freed_bytes)} · ${out.kept} kept`,'ok');
+  }catch(e){ toast('Purge request failed','err'); }
+}
+function dur(s){s=Math.max(0,s|0);const h=s/3600|0,m=(s%3600)/60|0,x=s%60;return h?`${h}h${m}m`:m?`${m}m${x}s`:`${x}s`;}
+
+function gauge(el,frac,label,color){
+  frac=Math.max(0,Math.min(1,frac));
+  const r=34,c=Math.PI*r,off=c*(1-frac);
+  el.innerHTML=`<svg width="78" height="48" viewBox="0 0 78 48">
+    <path d="M5 42 A34 34 0 0 1 73 42" fill="none" stroke="#1c2433" stroke-width="7" stroke-linecap="round"/>
+    <path d="M5 42 A34 34 0 0 1 73 42" fill="none" stroke="${color}" stroke-width="7" stroke-linecap="round"
+      stroke-dasharray="${c}" stroke-dashoffset="${off}"/></svg>
+    <div class="lbl" style="color:${color}">${label}</div>`;
+}
+
+function spark(points,dots,cw){
+  if(!points||points.length<2) return '<svg width="100%" height="150"></svg>';
+  const W=Math.max(280, Math.round(cw||560)), H=150, pad=6;   // W = measured px width => 1:1 scale => round dots
+  const xs=i=>pad+(i/(points.length-1))*(W-2*pad);
+  const ys=v=>H-pad-v*(H-2*pad);
+  const line=(key,col)=>{let d='';points.forEach((p,i)=>{d+=(i?'L':'M')+xs(i).toFixed(1)+' '+ys(p[key]).toFixed(1)+' ';});
+    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;};
+  let dotMarks='';
+  const tArr = points.map(p=>p.t);
+  const hasT = tArr.length>0 && tArr.every(t=>typeof t==='number');
+  // Color by FIRING SEQUENCE, not exit type: the 1st sale in a market is always the loser-dump
+  // (MICRO_UNHEDGE) -> cyan; the 2nd sale is the kept-leg exit (TAKE_PROFIT/INSURANCE_SELL, or
+  // TERMINAL_DUMP if it failed) -> orange. Cool-vs-warm so near-simultaneous sales stay distinct.
+  const dotsArr = dots||[];
+  const haveDotT = dotsArr.length>0 && dotsArr.every(d=>typeof d.t==='number');
+  const order = haveDotT ? dotsArr.map((d,i)=>i).sort((a,b)=>dotsArr[a].t-dotsArr[b].t) : dotsArr.map((d,i)=>i);
+  const rank={}; order.forEach((idx,r)=>{ rank[idx]=r; });
+  dotsArr.forEach((d,i)=>{
+    const col = (rank[i]===0) ? '#22d3ee' : '#fb923c';   // 1st = cyan (loser dump) · 2nd+ = orange (winner/2nd exit)
+    // anchor the dot to the timeline x where it FIRED (nearest spark sample by timestamp), then draw it
+    // as a LOLLIPOP in the 1:1 coordinate space below so the circle stays round, not a flat smear.
+    let xi;
+    if(hasT && typeof d.t==='number'){
+      let best=0, bd=Infinity;
+      for(let j=0;j<tArr.length;j++){const dd=Math.abs(tArr[j]-d.t); if(dd<bd){bd=dd; best=j;}}
+      xi=best;
+    } else {
+      xi=Math.max(0, points.length-1-((dotsArr.length-1-i)));   // transition fallback only
+    }
+    const x=xs(xi), y=ys(d.px||0.5);
+    dotMarks+=`<line x1="${x.toFixed(1)}" y1="${pad}" x2="${x.toFixed(1)}" y2="${(y).toFixed(1)}" stroke="${col}" stroke-width="1.1" stroke-dasharray="2 2" opacity="0.55" vector-effect="non-scaling-stroke"/>`;
+    dotMarks+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8.5" fill="${col}" opacity="0.20"/>`;
+    dotMarks+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.6" fill="${col}" stroke="#080b11" stroke-width="1.6"/>`;
+  });
+  return `<svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="display:block">
+    ${line('yes','#3b82f6')}${line('no','#ec4899')}${dotMarks}</svg>`;
+}
+
+async function tick(){
+  let g; try{g=await (await fetch('/api',{cache:'no-store'})).json();}catch(e){return;}
+  $('botVer').textContent=g.version || 'v?';
+  const mt=$('modeTag'); mt.textContent=g.mode; mt.className='tag '+(g.mode==='live'?'live':'paper');
+  // [v0.1.2] LIVE TOGGLE: click the tag. Needs ADMIN_TOKEN (cached after first use; cleared on 403).
+  mt.style.cursor='pointer'; mt.title='Click to switch paper/live (ADMIN_TOKEN required)';
+  // [v0.1.4] wallet readout
+  const vt=$('varTag'); if(vt){ vt.textContent='variant '+(g.variant||'A'); }
+  const wc=$('walletCash'); if(wc){
+    if(g.wallet_usdc!=null){ wc.textContent='$'+g.wallet_usdc; wc.style.color='var(--accent)'; wc.title='live on-chain USDC — bot is connected'; }
+    else { wc.textContent='—'; wc.style.color='var(--muted)'; wc.title='no wallet balance (paper without creds, or not connected)'; }
+  }
+  const wa=$('wAddr'); if(wa){ wa.textContent=g.wallet_addr||'— (no creds)';
+    $('wUsdc').textContent=(g.wallet_usdc!=null)?('$'+g.wallet_usdc):'—';
+    const wp=$('wPol'); wp.textContent=(g.wallet_pol!=null)?g.wallet_pol:'—';
+    wp.style.color=(g.wallet_pol!=null && g.wallet_pol<0.05)?'#ef4444':'inherit';  // low gas = red
+    $('wSig').textContent=(g.wallet_sig!=null)?g.wallet_sig:'—';
+  }
+  mt.onclick=async()=>{
+    const cur=(mt.textContent||'paper').trim(), tgt=(cur==='live')?'paper':'live';
+    const warn=(tgt==='live')
+      ? 'GO LIVE?\n\nReal orders, real money, this wallet.\nChecklist done? (new EOA account, polygonscan-verified addresses, $1 field test)'
+      : 'Switch back to PAPER?\n\n(only possible while flat — the bot refuses mid-position)';
+    if(!confirm(warn)) return;
+    let tok=localStorage.getItem('admtok')||'';
+    if(!tok){ tok=prompt('Admin token (the ADMIN_TOKEN env var on this service):')||''; if(!tok) return; }
+    try{
+      const r=await fetch('/api/mode',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:tgt,token:tok})});
+      const j=await r.json().catch(()=>({}));
+      if(r.ok){ localStorage.setItem('admtok',tok); mt.textContent=j.mode; mt.className='tag '+(j.mode==='live'?'live':'paper'); }
+      else{ if(r.status===403) localStorage.removeItem('admtok'); alert('Refused ('+r.status+'): '+(j.error||'unknown')); }
+    }catch(e){ alert('Mode switch failed: '+e); }
+  };
+  $('srcTag').textContent=g.data_source;
+
+  const rp=$('realized'); rp.textContent=money(g.realized_pnl); rp.className='big num '+(g.realized_pnl>=0?'pos':'neg');
+  const pp=$('pending'); pp.textContent=money(g.pending_pnl); pp.className='big num '+(g.pending_pnl>=0?'pos':'neg');
+  
+  $('bw').textContent=g.wins; $('bl').textContent=g.losses; $('bf').textContent=g.flat;
+  
+  // Update Top Level Engine State
+  $('topState').textContent = g.active_state || 'WATCHING';
+  const stateCol = (g.active_state && (g.active_state.includes('SWEEP') || g.active_state.includes('SCALP') || g.active_state.includes('ARB'))) ? '#22c55e' : (g.active_state && (g.active_state.includes('VACUUM') || g.active_state.includes('DUMP') || g.active_state.includes('WARNING'))) ? '#ef4444' : 'var(--accent)';
+  $('topState').style.color = stateCol;
+  $('topHealth').innerHTML = `up ${dur(g.uptime_s)} · drift ${(g.clock_drift_ms||0).toFixed(0)}ms · <span style="color:${g.diag_ok?'#22c55e':'#ef4444'}">●${g.diag_ok?' ok':' '+(g.diag_alert||'fault')}</span>`;
+  
+  // Update Top Level Engine Telemetry
+  $('topObi').textContent = (g.sys_obi||0).toFixed(2);
+  $('topOfi').textContent = (g.sys_ofi||0).toFixed(2);
+  $('topZ300').textContent = (g.sys_z300||0).toFixed(2);
+  $('topZ60').textContent = (g.sys_z60||0).toFixed(2);
+
+  // Update Top Level BTC / Delta
+  const btcNum = g.btc || 0;
+  $('topBtc').textContent = '$' + btcNum.toLocaleString(undefined, {maximumFractionDigits:0});
+  if(g.sys_start) {
+      const d = btcNum - g.sys_start;
+      const up = d >= 0;
+      $('topDelta').innerHTML = `<span class="${up?'pos':'neg'}">${up?'▲':'▼'} ${up?'+':''}${d.toFixed(0)}</span> vs $${g.sys_start.toLocaleString(undefined, {maximumFractionDigits:0})}`;
+  } else {
+      $('topDelta').textContent = 'awaiting active window...';
+  }
+
+  const ms=g.markets||{};
+  const order=Object.entries(ms).sort((a,b)=>a[1].ttr-b[1].ttr);
+  const polyBase=g.poly_event_base||'https://polymarket.com/event/';
+
+  const fp=$('focusPanel'), fc=$('focus');
+  if(!order.length){
+    fp.classList.add('idle'); applyPulse(fp,{});
+    fc.innerHTML='<div class="empty">Waiting for market discovery...</div>';
+  }
+  else{
+    fp.classList.remove('idle');
+    const [id,m]=order[0]; 
+    const cw=Math.max(320,(fc.clientWidth||560)-4);   // measured px width -> spark draws 1:1 -> round dots
+    const btc=g.btc||0;
+    const start=m.start;
+    const yesNow=(m.yes_now!=null?m.yes_now:(m.spark&&m.spark.length?m.spark[m.spark.length-1].yes:null));
+    const noNow =(m.no_now !=null?m.no_now :(m.spark&&m.spark.length?m.spark[m.spark.length-1].no :null));
+    const yesUsd=(yesNow!=null?m.yes*yesNow:null), noUsd=(noNow!=null?m.no*noNow:null);
+    const gt=m.gate||{};
+    let boxColor = 'holding';
+    if(gt.state && (gt.state.includes('SWEEP') || gt.state.includes('SCALP') || gt.state.includes('ARB'))) boxColor = 'armed';
+    if(gt.state && (gt.state.includes('VACUUM') || gt.state.includes('DUMP') || gt.state.includes('WARNING'))) boxColor = 'danger';
+
+    // Safely retrieve the market_type tag, default to NORMAL
+    const mType = gt.market_type || "NORMAL";
+
+    let gateBox='';
+    if(gt.state){
+      gateBox=`<div class="gatebox">
+        <div class="gatehd">MACHINE STATE — <b class="${boxColor}">${gt.state}</b></div>
+        <div class="gate"><span class="gk">Binance Spot Delta</span><span class="gv">$${gt.delta||0}</span></div>
+        <div class="gate"><span class="gk">Macro CVD (Z-300 / Z-60)</span><span class="gv">${gt.z300||0} / ${gt.z60||0}</span></div>
+        <div class="gate"><span class="gk">Liquidity Walls (OBI / OFI)</span><span class="gv">${gt.obi||0} / ${gt.ofi||0}</span></div>
+        <div class="gate"><span class="gk">Vacuum Sensor (Bid / Ask $5)</span><span class="gv">${gt.bid_d5||0} / ${gt.ask_d5||0}</span></div>
+      </div>`;
+    }
+
+    fc.innerHTML=`
+      <div class="mw-head">
+        <a class="mw-id" href="${polyBase}${id}" target="_blank" rel="noopener">${id} ↗</a>
+        <span class="pill ${m.regime}">${m.regime}</span>
+        <span class="tag ${mType}">${mType}</span>
+        ${m.winner?`<span class="pill">${m.winner} ahead</span>`:''}
+        <span class="mw-ttr">resolves in ${m.ttr}s</span>
+      </div>
+      ${spark(m.spark,m.dots,cw)}
+      <div class="legrows">
+        <div class="legrow"><b>YES</b> hold ${m.yes} sh · now <b class="num y">${yesNow!=null?yesNow.toFixed(2):'—'}</b> · value <b class="num">${yesUsd!=null?'$'+yesUsd.toFixed(2):'—'}</b></div>
+        <div class="legrow"><b>NO</b> hold ${m.no} sh · now <b class="num n">${noNow!=null?noNow.toFixed(2):'—'}</b> · value <b class="num">${noUsd!=null?'$'+noUsd.toFixed(2):'—'}</b></div>
+        <div class="legrow s">
+          Status <b class="num">${(m.status==='FISHING'||m.status==='SCOUTING')?'WATCHING':m.status}</b> · 
+          Salvaged <b class="num pos">$${m.salvage.toFixed(2)}</b>
+        </div>
+      </div>
+      ${gateBox}`;
+
+    // [accelerating-pulse] Drive the active card's heartbeat from the live double-AND + sustain.
+    // Border snaps amber the instant both sensors align; the strobe accelerates as sustain climbs.
+    applyPulse(fp, gt);
+  }
+
+  // Holistic Ledger
+  $('ledgerBody').innerHTML = (g.settled_ledger || []).slice(0, 15).map(l => {
+    const pnlClass = l.pnl >= 0 ? 'pos' : 'neg';
+    
+    const entriesHtml = (l.entries || []).map(e => {
+      const legColor = e.leg === 'YES' ? 'y' : 'n';
+      return `<span class="mut">[${e.t}]</span> <b class="${legColor}">${e.leg}</b> ${e.sh}sh @ $${e.px.toFixed(2)}`;
+    }).join('<br>');
+    
+    const exitsHtml = (l.exits || []).map(x => {
+      const legColor = x.leg === 'YES' ? 'y' : 'n';
+      return `<span class="mut">[${x.t}]</span> <b class="${legColor}">${x.leg}</b> ${x.sh}sh @ $${x.px.toFixed(2)} <span class="pill" style="font-size:8px">${x.reason}</span>`;
+    }).join('<br>');
+
+    return `<tr>
+      <td class="num" style="font-size:10px;">
+        <a class="mw-id" href="${polyBase}${l.mid}" target="_blank" rel="noopener">${l.mid} ↗</a><br>
+        <span class="mut">${l.time}</span>
+      </td>
+      <td><span class="pill ${l.status}" style="font-size:9px">${l.status}</span></td>
+      <td><span class="pill" style="font-size:9px">${l.winner}</span></td>
+      <td class="num" style="font-size:10.5px;line-height:1.4">${entriesHtml || '<span class="mut">none</span>'}</td>
+      <td class="num" style="font-size:10.5px;line-height:1.4">${exitsHtml || '<span class="mut">none</span>'}</td>
+      <td class="num ${pnlClass}" style="font-weight:600;font-size:13px">${signed(l.pnl)}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="6" class="empty">No trades settled yet.</td></tr>';
+
+  // [v0.1.5] Minted book — only markets we actually HOLD (minted pair). Venue-listed but un-minted
+  // windows are not shown: the bot mints one window at a time, seconds into its open.
+  const minted=order.filter(([id,m])=>m.status==='HEDGED'||m.status==='UNBALANCED');
+  $('scoutBody').innerHTML=minted.map(([id,m])=>{
+    const pnl=m.pnl!=null?`<span class="${m.pnl>=0?'pos':'neg'}">${signed(m.pnl)}</span>`:'<span class="mut">–</span>';
+    const filled=`<span class="${m.yes?'y':'mut'}">${m.yes?'Y'+m.yes:'–'}</span>/<span class="${m.no?'n':'mut'}">${m.no?'N'+m.no:'–'}</span>`;
+    return `<tr>
+      <td>${id}</td>
+      <td><span class="pill ${m.regime}" style="font-size:9px">${m.regime}</span></td>
+      <td class="num">${m.ttr}s</td>
+      <td class="num mut">${(m.status==='FISHING'||m.status==='SCOUTING')?'WATCHING':m.status}</td>
+      <td class="num">${filled}</td>
+      <td class="num">$${m.salvage.toFixed(2)}</td><td class="num">${pnl}</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="7" class="empty">no minted positions right now — next mint at the top of the window</td></tr>';
+
+  renderCornerTach(g, order);
+}
+
+// [conviction-meter] Render the hero gauge (market closest to firing) + a fleet strip.
+// Reads live gate.norm_z60 (Umbrella), gate.norm_obi (Scout), gate.sustain (charge) per market.
+const U_GREEN=0.5, S_GREEN=0.6;            // fire-zone thresholds (match CFG.umbrella_green/scout_green)
+const clampZ=v=>Math.max(-2,Math.min(2,v||0));
+const posPct=v=>50+clampZ(v)/2*50;         // -2..2 -> 0..100%
+
+// [accelerating-pulse] Map conviction-persistence (sustain seconds) to heartbeat period.
+// Per the design decision: drive purely off sustain, NOT off TTR — if the sensors align and hold,
+// the card hyperventilates regardless of clock. Slow (~1200ms) at first alignment, accelerating to
+// a frantic ~180ms strobe as sustain builds. Tunable in one place.
+const PULSE_SLOW_MS=1200, PULSE_FAST_MS=180, PULSE_SATURATE_S=8.0;  // sustain seconds to reach max speed
+function pulseMsForSustain(sustain){
+  const t=Math.max(0,Math.min(1,(sustain||0)/PULSE_SATURATE_S));    // 0..1 as sustain 0..SATURATE
+  return Math.round(PULSE_SLOW_MS + (PULSE_FAST_MS-PULSE_SLOW_MS)*t);
+}
+// Toggle the pulse on a card element from its gate. Aligned + sustaining => strobe (speed from sustain).
+// Aligned + just-met (sustain ~0) => amber border, no strobe yet. Not aligned => clear everything.
+function applyPulse(el, gt){
+  if(!el) return;
+  const aligned=(gt && gt.norm_z60>U_GREEN && gt.norm_obi>S_GREEN);
+  el.classList.remove('armed-pulse','armed-still');
+  el.style.removeProperty('--pulse-ms');
+  if(!aligned) return;
+  if((gt.sustain||0) >= 0.4){
+    el.style.setProperty('--pulse-ms', pulseMsForSustain(gt.sustain)+'ms');
+    el.classList.add('armed-pulse');
+  } else {
+    el.classList.add('armed-still');   // border snaps instantly; strobe begins once it holds
+  }
+}
+
+const TZ=(U_GREEN+2)/4, TO=(S_GREEN+1)/2;        // umbrella/scout fire thresholds as arc fractions
+function _tpts(cx,cy,r,f0,f1){let p='';const n=Math.max(2,Math.round(Math.abs(f1-f0)*44));for(let i=0;i<=n;i++){const f=f0+(f1-f0)*i/n;const a=(210-f*240)*Math.PI/180;p+=(i?' ':'')+(cx+r*Math.cos(a)).toFixed(1)+','+(cy-r*Math.sin(a)).toFixed(1);}return p;}
+function _tend(cx,cy,r,f){const a=(210-f*240)*Math.PI/180;return[cx+r*Math.cos(a),cy-r*Math.sin(a)];}
+function cornerTachSVG(z60,obi,sustain){
+  // dedicated corner gauge — same twin-redline tach as meterSVG, ~130px, with the sustain figure in
+  // the hub + umb/scout labels (small meterSVG has no text; big is too large for the corner column).
+  const W=140,H=112,cx=70,cy=90,R1=58,R2=40,sw=8;
+  const fu=Math.max(0,Math.min(1,(clampZ(z60)+2)/4)), fo=Math.max(0,Math.min(1,(obi+1)/2));
+  const fire=(z60>U_GREEN&&obi>S_GREEN), s=sustain||0;
+  const [ux,uy]=_tend(cx,cy,R1,fu), [ox,oy]=_tend(cx,cy,R2,fo);
+  let rings='';
+  if(fire){for(let i=1;i<=2;i++){rings+=`<circle cx="${cx}" cy="${cy}" r="${10+i*(4+s*1.1)}" fill="none" stroke="#f59e0b" stroke-width="1.1" opacity="${(0.42-i*0.13).toFixed(2)}"/>`;}}
+  const hubR=(11+(fire?Math.min(8,s*0.7):0)).toFixed(1);
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:138px;height:auto;display:block;margin:0 auto">
+    <polyline points="${_tpts(cx,cy,R1,0,1)}" fill="none" stroke="#222c3a" stroke-width="${sw}" stroke-linecap="round"/>
+    <polyline points="${_tpts(cx,cy,R2,0,1)}" fill="none" stroke="#222c3a" stroke-width="${sw}" stroke-linecap="round"/>
+    <polyline points="${_tpts(cx,cy,R1,TZ,1)}" fill="none" stroke="#6b4708" stroke-width="${sw}" stroke-linecap="round" opacity="0.6"/>
+    <polyline points="${_tpts(cx,cy,R2,TO,1)}" fill="none" stroke="#6b4708" stroke-width="${sw}" stroke-linecap="round" opacity="0.6"/>
+    <polyline points="${_tpts(cx,cy,R1,0,fu)}" fill="none" stroke="#3b82f6" stroke-width="${sw}" stroke-linecap="round"/>
+    <polyline points="${_tpts(cx,cy,R2,0,fo)}" fill="none" stroke="#ec4899" stroke-width="${sw}" stroke-linecap="round"/>
+    <circle cx="${ux.toFixed(1)}" cy="${uy.toFixed(1)}" r="3.4" fill="#cfe0f6"/>
+    <circle cx="${ox.toFixed(1)}" cy="${oy.toFixed(1)}" r="3.4" fill="#f6cfe0"/>
+    ${rings}
+    <circle cx="${cx}" cy="${cy}" r="${hubR}" fill="${fire?'#f59e0b':'none'}" stroke="${fire?'none':'#3a4554'}" stroke-width="1.6"/>
+    <text x="${cx}" y="${cy+4}" text-anchor="middle" font-family="monospace" font-size="13" font-weight="700" fill="${fire?'#1a1206':'#46505f'}">${fire?s.toFixed(1):'—'}</text>
+    <text x="6" y="${cy+24}" font-family="monospace" font-size="10" fill="#3b82f6">umb</text>
+    <text x="134" y="${cy+24}" text-anchor="end" font-family="monospace" font-size="10" fill="#ec4899">scout</text>
+  </svg>`;
+}
+
+function renderCornerTach(g, order){
+  const el=$('cornerTach'); if(!el) return;
+  if(!order||!order.length){
+    el.innerHTML=`<div style="opacity:0.45">${cornerTachSVG(0,0,0)}</div>
+      <div style="font-family:var(--mono);font-size:9.5px;color:var(--muted);text-align:center;margin-top:3px;">conviction · idle</div>`;
+    return;
+  }
+  // mirror the focus panel: the nearest-to-resolve market (order[0]) is the one being watched
+  const [id,m]=order[0]; const gt=m.gate||{};
+  const [vt,vc]=verdictText(gt.norm_z60||0, gt.norm_obi||0, gt.sustain||0);
+  el.innerHTML=`${cornerTachSVG(gt.norm_z60||0, gt.norm_obi||0, gt.sustain||0)}
+    <div style="font-family:var(--mono);font-size:9.5px;color:var(--muted);text-align:center;margin-top:3px;">conviction · ${id.split('-').pop()}</div>
+    <div style="font-family:var(--mono);font-size:9px;font-weight:600;color:${vc};text-align:center;margin-top:1px;">${vt}</div>`;
+}
+
+function verdictText(z60,obi,sustain){
+  if(z60>U_GREEN&&obi>S_GREEN){
+    if((sustain||0)>=1.4) return ['● FIRING','#10b981'];
+    return ['charging… both gods aligning','#f59e0b'];
+  }
+  if(z60>U_GREEN) return ['umbrella up · waiting on scout','#9ca3af'];
+  return ['watching','#6b7280'];
+}
+
+tick(); setInterval(tick,1000);
+</script>
+</body>
+</html>
